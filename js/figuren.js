@@ -21,7 +21,7 @@ class Figur {
     const cu = Math.cos(P2 * u), cm = Math.cos(P2 * 2 * (u - duty / 2)), sm = Math.cos(P2 * (u - duty / 2)), atem = Math.sin(t * 1.7) * .006, ruhe = 1 - g;
     let hu = m.hu - .012 - r * .07 - wk * .075 - kraft * .06 + g * lerp(.018 * cm, -.04 * cm, r), hx = g * lerp(.022, .008, r) * sm + ruhe * Math.sin(t * .55) * .022 * (1 - wk), hz = kraft * .13 - wk * .02, lehn = v * .011 + r * .08 + wk * .1 + kraft * .28 - holt * .1, tp = -g * lerp(.10, .17, r) * cu - wk * .35, tc = g * lerp(.10, .24, r) * cu - wk * .5, bank = clamp(this.lage, -.35, .35);
     if (auf) { const a = [1, -1, .25, .2][art]; tc = lerp(-a * 1.0 * holt + a * .95 * k, tc, rueck) + (art < 2 ? 0 : 0); tp = tp * .5 + tc * .35; }
-    const an = this.anim; if (an === 'luft') { hu = m.hu; lehn = .16; tp = tc = 0; hx = 0; hz = 0; } if (an === 'rolle') { hu = m.hu * .62; lehn = 1.15; tp = tc = 0; } if (an === 'klettern') { lehn = .06; tc = Math.sin(this.phase) * .16; tp = -tc * .6; hx = Math.sin(this.phase) * .03; hz = -.12; } if (an === 'schwimmen') { lehn = .05; tc = Math.sin(t * 4.2) * .35; tp = tc * .2; }
+    const an = this.anim; if (an === 'luft') { hu = m.hu; lehn = .16; tp = tc = 0; hx = 0; hz = 0; } if (an === 'rolle') { hu = m.hu * .62; lehn = 1.15; tp = tc = 0; } if (an === 'klettern') { lehn = .06; tc = Math.sin(this.phase) * .16; tp = -tc * .6; hx = Math.sin(this.phase) * .03; hz = -.12; } if (an === 'gleiten') { hu = m.hu; lehn = .1; tp = tc = 0; hx = 0; hz = -.05; } if (an === 'schwimmen') { lehn = .05; tc = Math.sin(t * 4.2) * .35; tp = tc * .2; }
     const cs = Math.cos(tc), sn = Math.sin(tc), cp = Math.cos(tp), sp = Math.sin(tp), hg = m.su - m.hu, sy = hu + hg * Math.cos(lehn) * Math.cos(bank) + atem, sz = hz + hg * Math.sin(lehn), sx = hx * .4 + hg * Math.sin(bank), abf = g * lerp(.016, .01, r) * sm;
     z[SL].set(sx + m.sb * cs, sy - abf * .6 + atem, sz - m.sb * sn); z[SR].set(sx - m.sb * cs, sy + abf * .6 + atem, sz + m.sb * sn); z[HL].set(hx + m.hb * cp, hu + abf, hz - m.hb * sp); z[HR].set(hx - m.hb * cp, hu - abf, hz + m.hb * sp);
     const kn = -lehn * .75 + this.kopfN; z[KO].set(sx * 1.05, sy + m.ko * Math.cos(lehn + kn), sz + m.ko * Math.sin(lehn + kn) + .012);
@@ -29,6 +29,7 @@ class Figur {
       const f = z[F], d = z[D], s = z[S], A = arm * .985; let pitch = 0, fk = false;
       /* Beine */
       if (an === 'luft') { const auf2 = clamp(this.v.y / 8, -1, 1); f.set(q * m.hb * 1.15, hu - bein * (q > 0 ? .72 : .86 - .1 * auf2), q > 0 ? .24 : -.2); pitch = -.55; }
+      else if (an === 'gleiten') { f.set(q * m.hb * 1.15, hu - bein * (q > 0 ? .9 : .84), .22 + Math.sin(t * 1.6 + q) * .06); pitch = -.6; }
       else if (an === 'rolle') { f.set(q * m.hb * 1.2, hu - .3, .16); pitch = -.4; }
       else if (an === 'klettern') { const c = Math.sin(this.phase + (q > 0 ? 0 : Math.PI)); f.set(q * m.hb * 1.9, hu - bein * (.76 - .17 * c), .04); pitch = -.35; }
       else if (an === 'schwimmen') { const c = Math.sin(t * 9 + q * 1.57); f.set(q * m.hb * .9, hu - bein * .97, c * .16); pitch = -1.15; }
@@ -40,6 +41,7 @@ class Figur {
       this.fz[i] = pitch;
       /* Arme */
       if (an === 'luft') d.set(s.x + q * A * .62, s.y - A * (.12 - .16 * Math.sin(t * 9 + q)), s.z + A * .34);
+      else if (an === 'gleiten') d.set(s.x + q * .09, s.y + A * .9, s.z + .1);
       else if (an === 'rolle') d.set(q * .1, hu - .02, .34);
       else if (an === 'klettern') { const c = Math.sin(this.phase + (q > 0 ? Math.PI : 0)); d.set(s.x + q * .05, s.y + A * (.34 + .46 * c), s.z + A * .4); }
       else if (an === 'schwimmen') { const w = t * 4.2 + (q > 0 ? 0 : Math.PI); d.set(s.x + q * (.08 + .1 * Math.max(0, -Math.sin(w))), s.y + Math.cos(w) * A * .92, s.z + Math.sin(w) * A * .62); }
@@ -153,7 +155,7 @@ class Rudel {
   constructor(bau, max, ziel, waffe) { this.f = []; this.M = Array.from({ length: 16 }, () => new THREE.Matrix4()); const g = verbinden(bau(TOUCH ? 1.8 : 1.45)); this.N = [Math.min(max, TOUCH ? 2 : 3), Math.min(max, TOUCH ? 5 : 8), max]; this.D = TOUCH ? [22, 170] : [40, 330]; const fern = vergroebern(g, .034); this.T = [new Truppe(g, this.N[0], ziel, fern), new Truppe(vergroebern(g, .016), this.N[1], ziel, fern), new Truppe(fern, max, ziel)]; this.W = null; if (waffe) { this.W = new THREE.InstancedMesh(waffe.fertig(), MAT.figur, max); this.W.castShadow = true; this.W.frustumCulled = false; this.W.count = 0; ziel.add(this.W); } }
   tick(kam, blick) {
     const L = [], T = this.T; for (const f of this.f) { if (f.weg) { f.sicht = false; continue; } const dx = f.pos.x - kam.x, dz = f.pos.z - kam.z, d = dx * dx + dz * dz; f.sicht = d < 110 * 110 && (d < 100 || dx * blick.x + dz * blick.z > 0); if (f.sicht) { f.kd = d; L.push(f); } } L.sort((a, b) => a.kd - b.kd); T.forEach(t => t.start()); let n = 0;
-    for (const f of L) { f.matrizen(this.M); const s = T[0].n < this.N[0] && f.kd < this.D[0] ? 0 : T[1].n < this.N[1] && f.kd < this.D[1] ? 1 : 2; T[s].dazu(this.M, f); if (this.W) this.W.setMatrixAt(n++, this.M[15]); } T.forEach(t => t.ende()); if (this.W) { this.W.count = n; this.W.visible = n > 0; this.W.instanceMatrix.needsUpdate = true; }
+    for (const f of L) { f.matrizen(this.M); const s = T[0].n < this.N[0] && f.kd < this.D[0] ? 0 : T[1].n < this.N[1] && f.kd < this.D[1] ? 1 : 2; T[s].dazu(this.M, f); if (this.W) this.W.setMatrixAt(n++, this.M[15]); } T.forEach(t => t.ende()); if (this.W) { this.W.count = Math.min(n, this.W.instanceMatrix.count); this.W.visible = n > 0; this.W.instanceMatrix.needsUpdate = true; }
   }
 }/* ---------- der Held ---------- */
 class Held extends Figur {
@@ -167,7 +169,7 @@ class Held extends Figur {
     if (this.ruest !== ruest) { if (this.netz) { this.netz.m.visible = false; if (this.netz.s) this.netz.s.visible = false; } const vor = this.koerper; for (const k in vor) if (k !== ruest && Object.keys(vor).length > 2) { vor[k].weg(); delete vor[k]; } this.netz = vor[ruest] || (vor[ruest] = (g => new Truppe(g, 1, this.ort, vergroebern(g, .024)))(verbinden(TRACHT.held(TOUCH ? 1.6 : 1.3, ruest)))); this.ruest = ruest; }
   }
   malen() {
-    this.matrizen(this.M); this.netz.start(); this.netz.dazu(this.M, this); this.netz.ende(); const hk = this.hacke, sch = !hk && !this.traegt && this.anim !== 'klettern' && this.anim !== 'schwimmen';
+    this.matrizen(this.M); this.netz.start(); this.netz.dazu(this.M, this); this.netz.ende(); const hk = this.hacke, sch = !hk && !this.traegt && this.anim !== 'klettern' && this.anim !== 'schwimmen' && this.anim !== 'gleiten';
     if (this.wm) { this.wm.visible = !(this.traegt); this.wm.matrix.copy(sch ? this.M[15] : _mm.copy(this.M[1]).multiply(RUECKEN)); this.wm.matrixWorldNeedsUpdate = true; } if (this.am) { this.am.visible = hk === 'axt'; this.am.matrix.copy(this.M[15]); this.am.matrixWorldNeedsUpdate = true; } if (this.hm) { this.hm.visible = !!hk && hk !== 'axt'; this.hm.matrix.copy(this.M[15]); this.hm.matrixWorldNeedsUpdate = true; }
     const an = this.schlag > .22 && this.schlag < .6 && !this.rag && !hk; this.sp.copyWithin(6, 0); const L = this.waffe?.f ? this.waffe.reich * .42 : .25, h = this.w[DR]; for (let q = 0; q < 2; q++) { const l = q ? L : L * .45; this.sp[q * 3] = h.x + this.kw.x * l; this.sp[q * 3 + 1] = h.y + this.kw.y * l; this.sp[q * 3 + 2] = h.z + this.kw.z * l; } this.spurAn = an ? 1 : Math.max(0, this.spurAn - .16); const c = farbe(this.waffe?.glut ? '#b8a0ff' : '#cfe0ff'); for (let i = 0; i < this.sn; i++) { const a = this.spurAn * Math.pow(1 - i / (this.sn - 1), 1.6) * .3; for (let q = 0; q < 2; q++) { const w = i * 6 + q * 3, b = a * (q ? 1 : .1); this.sc[w] = c.r * b; this.sc[w + 1] = c.g * b; this.sc[w + 2] = c.b * b; } } this.spur.geometry.attributes.position.needsUpdate = this.spur.geometry.attributes.color.needsUpdate = true; this.spur.visible = this.spurAn > 0;
   }

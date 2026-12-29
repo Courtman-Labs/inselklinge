@@ -23,7 +23,8 @@ const TON = {
   gebiete: {
     kristall: { bpm: 84, g: 57, l: [0, 2, 3, 7, 9], art: 'glas', bass: [0, 0, -4, -2], tr: 0, s: 11 }, dorf: { bpm: 92, g: 62, l: [0, 2, 4, 7, 9], art: 'zupf', bass: [0, -3, 0, -5], tr: .35, s: 27 },
     berg: { bpm: 76, g: 60, l: [0, 2, 4, 6, 7, 9, 11], art: 'horn', bass: [0, 5, 2, 0], tr: .2, s: 41 }, markt: { bpm: 104, g: 55, l: [0, 2, 4, 5, 7, 9, 10], art: 'zupf', bass: [0, 5, 7, 0], tr: .6, s: 52 }, lager: { bpm: 112, g: 50, l: [0, 2, 3, 5, 7, 8, 10], art: 'horn', bass: [0, 0, -2, -4], tr: 1, s: 63 },
-    drache: { bpm: 70, g: 45, l: [0, 1, 3, 5, 7, 8], art: 'dunkel', bass: [0, 0, 1, 0], tr: .5, s: 88 }, kampf: { bpm: 138, g: 45, l: [0, 1, 3, 5, 7, 8, 10], art: 'horn', bass: [0, 0, 1, -2], tr: 1.5, s: 99 }
+    drache: { bpm: 70, g: 45, l: [0, 1, 3, 5, 7, 8], art: 'dunkel', bass: [0, 0, 1, 0], tr: .5, s: 88 }, kampf: { bpm: 138, g: 45, l: [0, 1, 3, 5, 7, 8, 10], art: 'horn', bass: [0, 0, 1, -2], tr: 1.5, s: 99 },
+    wiesen: { bpm: 96, g: 60, l: [0, 2, 4, 7, 9, 11], art: 'zupf', bass: [0, -3, -5, 2], tr: .3, s: 131 }, boss: { bpm: 150, g: 43, l: [0, 1, 4, 5, 7, 8, 11], art: 'horn', bass: [0, 1, 0, -4], tr: 1.6, s: 147 }
   },
   tick() {
     const c = this.c; if (!c || !this.musik || !this.an || c.state !== 'running') return; if (this.naechst < c.currentTime - .5) this.naechst = c.currentTime + .05;

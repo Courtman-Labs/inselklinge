@@ -22,7 +22,7 @@ const BRUECKEN = [], SPANNEN = [];
 const spannY = (s, t, wank = true) => lerp(s.y0, s.y1, t) - s.hang * 4 * t * (1 - t) + (wank ? .16 * 4 * t * (1 - t) * Math.sin(uZeit.value * 1.4 + (t * s.L + s.off) * .17) : 0);
 const BB = 1.55; /* halbe Brückenbreite */
 const _br = { y: 0, quer: 0, s: null };
-function brueckeBei(x, z, hy = 99) { let da = false; for (const s of SPANNEN) { const dx = x - s.x0, dz = z - s.z0, l = dx * s.ux + dz * s.uz; if (l < -.6 || l > s.L + .6) continue; const q = dx * s.uz - dz * s.ux; if (Math.abs(q) > BB + .15) continue; if (s.kaputt && l > s.links && l < s.rechts) continue; const y = spannY(s, clamp(l / s.L, 0, 1)); if (da && (y > hy + .9 || _br.y > y && _br.y <= hy + .9)) continue; da = true; _br.y = y; _br.quer = q; _br.t = l / s.L; _br.s = s; } return da ? _br : null; }
+function brueckeBei(x, z, hy = 99) { if (x > 1000) return null; let da = false; for (const s of SPANNEN) { const dx = x - s.x0, dz = z - s.z0, l = dx * s.ux + dz * s.uz; if (l < -.6 || l > s.L + .6) continue; const q = dx * s.uz - dz * s.ux; if (Math.abs(q) > BB + .15) continue; if (s.kaputt && l > s.links && l < s.rechts) continue; const y = spannY(s, clamp(l / s.L, 0, 1)); if (da && (y > hy + .9 || _br.y > y && _br.y <= hy + .9)) continue; da = true; _br.y = y; _br.quer = q; _br.t = l / s.L; _br.s = s; } return da ? _br : null; }
 
 /* ---------- Höhen ---------- */
 const HN = 520, HO = -250, HG = new Float32Array((HN + 1) * (HN + 1)); /* 1-m-Raster, x: -250..270, z ebenso */
@@ -52,15 +52,15 @@ function inselHoehe(I, x, z) {
 function hoehenBauen() { HG.fill(0); for (const I of INSELN) { const r = Math.ceil(I.r * 1.32); for (let j = I.z - r; j <= I.z + r; j++) for (let i = I.x - r; i <= I.x + r; i++) { const k = (j - HOZ) * (HN + 1) + i - HO, y = inselHoehe(I, i, j); if (_hk > HK[k]) { HK[k] = _hk; HG[k] = y; } } } }
 const hg = (i, j) => HG[clamp(j, 0, HN) * (HN + 1) + clamp(i, 0, HN)];
 const hkw = (i, j) => HK[clamp(j, 0, HN) * (HN + 1) + clamp(i, 0, HN)];
-function kante(x, z) { x -= HO; z -= HOZ; const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; return lerp(lerp(hkw(i, j), hkw(i + 1, j), fx), lerp(hkw(i, j + 1), hkw(i + 1, j + 1), fx), fz); }
+function kante(x, z) { if (x > 1000) return 50; /* große Welt, siehe unten.js */ x -= HO; z -= HOZ; const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; return lerp(lerp(hkw(i, j), hkw(i + 1, j), fx), lerp(hkw(i, j + 1), hkw(i + 1, j + 1), fx), fz); }
 const hoehe = (x, z) => kante(x, z) < 0 ? LEERE : hoeheRoh(x, z);
 const wasserBei = (x, z) => { const h = hoehe(x, z); return h < -.2 && h > -50; };
-function hoeheRoh(x, z) { x -= HO; z -= HOZ; const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; return lerp(lerp(hg(i, j), hg(i + 1, j), fx), lerp(hg(i, j + 1), hg(i + 1, j + 1), fx), fz); }
+function hoeheRoh(x, z) { if (x > 1000) return uHoehe(x, z); x -= HO; z -= HOZ; const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j; return lerp(lerp(hg(i, j), hg(i + 1, j), fx), lerp(hg(i, j + 1), hg(i + 1, j + 1), fx), fz); }
 function gefaelle(x, z, out) { const e = .7; return out.set(hoeheRoh(x - e, z) - hoeheRoh(x + e, z), 2 * e, hoeheRoh(x, z - e) - hoeheRoh(x, z + e)).normalize(); }
 /* Boden unter den Füßen: Gelände, Brücke oder Oberseite eines Hindernisses */
 const _bo = { y: 0, art: 'land', br: null };
 function boden(x, y, z, r = .2) {
-  _bo.y = hoehe(x, z); if (y < -1 && _bo.y > y + 1.2) _bo.y = LEERE; _bo.art = 'land'; _bo.br = null;
+  _bo.y = hoehe(x, z); if (y < -1 && _bo.y > y + 1.2 && x < 1000) _bo.y = LEERE; _bo.art = 'land'; _bo.br = null;
   const b = brueckeBei(x, z, y); if (b && b.y <= y + .9 && b.y > _bo.y - .2) { _bo.y = b.y; _bo.art = 'bruecke'; _bo.br = b; }
   for (const o of nahe(x, z)) if (!o.aus && o.y1 > _bo.y && o.y1 <= y + STUFE && drin(o, x, z, r)) { _bo.y = o.y1; _bo.art = 'bau'; _bo.br = null; _bo.o = o; }
   return _bo;
@@ -126,7 +126,7 @@ function gelaendeBauen(ziel) {
     I.unten = scholle(ziel, { x: I.x, z: I.z, rand: a => randWeite(I, a), oben: hoeheRoh, tief: I.r * .66, glut: I.id === 'drache' ? 1 : 0, sand: I.id === 'kristall' ? 1 : 0 });
   }
   for (const s of SPANNEN) if (s.y1 > 6) { const k = s.off * .37; scholle(ziel, { x: s.x1, z: s.z1, rand: a => 4.6 + 1.6 * (fbm(Math.cos(a) * 1.5 + k, Math.sin(a) * 1.5 + k, 3) - .5), oben: () => 2.6, tief: 11, glut: 0, sand: 0, deckel: true, nA: 44, nR: 12 }); hindernis({ x: s.x1, z: s.z1, r: 4.2, y0: -6, y1: 2.6 }); }
-  tWelt = new THREE.DataTexture(daten, HN + 1, HN + 1, THREE.RGBAFormat, THREE.HalfFloatType); tWelt.magFilter = tWelt.minFilter = THREE.LinearFilter; tWelt.needsUpdate = true;
+  tWelt = new THREE.DataTexture(daten, HN + 1, HN + 1, THREE.RGBAFormat, THREE.HalfFloatType); tWelt.magFilter = tWelt.minFilter = THREE.LinearFilter; tWelt.needsUpdate = true; uGras.tWelt.value = tWelt; uGras.uWU.value.set(HO, HOZ, 1 / (HN + 1), .5 / (HN + 1));
 }
 /* ---------- Unterseite: wie aus dem Boden gerissen. Oben Erde, darunter Fels in Schichten, nach unten zerfranst ---------- */
 function schollenMat() {
@@ -181,16 +181,16 @@ const HIMMEL_GLSL = `
   vec3 himmel(vec3 d){ float h=max(d.y,0.); float s=max(dot(d,uSonne),0.);
     vec3 c=mix(vec3(.66,.77,.86),vec3(.10,.29,.68),1.-exp(-h*3.4)); c=mix(c,vec3(.95,.80,.62),exp(-h*7.)*(.25+.55*pow(s,3.)));
     c+=vec3(1.,.72,.42)*(pow(s,10.)*.22+pow(s,120.)*.5); return c; }`;
-let himmelMesh, meer;
+let himmelMesh, meer; const uTief = { value: 0 };
 function himmelBauen(ziel) {
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSonne: { value: SONNE }, uZeit, tDet: { value: tDetail } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uSonne: { value: SONNE }, uZeit, tDet: { value: tDetail }, uTief: uTief },
     vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
-    fragmentShader: HIMMEL_GLSL + `varying vec3 vD; uniform float uZeit; uniform sampler2D tDet;
+    fragmentShader: HIMMEL_GLSL + `varying vec3 vD; uniform float uZeit,uTief; uniform sampler2D tDet;
       float w(vec2 p){ return texture2D(tDet,p).a*.55+texture2D(tDet,p*2.3+.3).b*.28+texture2D(tDet,p*5.7+.7).b*.17; }
       void main(){ vec3 d=normalize(vD); vec3 c=himmel(d); float s=max(dot(d,uSonne),0.); c+=vec3(24.,19.,12.)*smoothstep(.9993,.9997,s);
         if(d.y>.02){ vec2 p=d.xz/(d.y+.12)*.085+uZeit*.0006; float a=w(p), b=w(p+uSonne.xz*.012); float k=smoothstep(.47,.68,a)*smoothstep(.02,.2,d.y);
           vec3 wc=mix(vec3(.52,.58,.68),vec3(1.25,1.16,1.04),clamp(.55+(a-b)*7.,0.,1.))+vec3(1.,.8,.5)*pow(s,8.)*.35; c=mix(c,wc,k*.9); }
-        if(d.y<0.){ vec3 hz=c; float dy=max(-d.y,.004); for(int i=0;i<2;i++){ float hoch=i==0?165.:105., gr=i==0?.00085:.0012; float tt=(cameraPosition.y+hoch)/dy; vec2 p=(cameraPosition.xz+d.xz*tt)*gr+uZeit*.0007+float(i)*.37; float a=w(p), b=w(p+uSonne.xz*.02); float k=i==0?smoothstep(.30,.56,a):smoothstep(.46,.64,a);
+        if(d.y<0.&&uTief<.5){ vec3 hz=c; float dy=max(-d.y,.004); for(int i=0;i<2;i++){ float hoch=i==0?165.:105., gr=i==0?.00085:.0012; float tt=(cameraPosition.y+hoch)/dy; vec2 p=(cameraPosition.xz+d.xz*tt)*gr+uZeit*.0007+float(i)*.37; float a=w(p), b=w(p+uSonne.xz*.02); float k=i==0?smoothstep(.30,.56,a):smoothstep(.46,.64,a);
           vec3 wc=mix(vec3(.50,.59,.72),vec3(1.12,1.06,.98),clamp(.5+(a-b)*6.+(a-.5)*1.2,0.,1.)); if(i==0) c=mix(vec3(.22,.38,.58),wc*.9,k); else c=mix(c,wc,k*.88); c=mix(hz,c,exp(-tt*.0011)); } }
         gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   himmelMesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); himmelMesh.frustumCulled = false; himmelMesh.renderOrder = -1; ziel.add(himmelMesh);
@@ -212,7 +212,8 @@ function himmelBauen(ziel) {
 }
 
 /* ---------- Gras: folgt der Kamera, Höhe kommt aus der Weltkarte ---------- */
-const uGras = { uMitte: { value: V3() }, uFuss: { value: V3() } };
+/* tWelt und uWU (Ursprung, Maßstab) werden beim Wechsel in die große Welt getauscht */
+const uGras = { uMitte: { value: V3() }, uFuss: { value: V3() }, tWelt: { value: null }, uWU: { value: new THREE.Vector4() } };
 let gras;
 function grasBauen(ziel, anzahl) {
   if (gras) { ziel.remove(gras); gras.geometry.dispose(); }
@@ -221,8 +222,8 @@ function grasBauen(ziel, anzahl) {
   const o = new Float32Array(anzahl * 4); for (let i = 0; i < o.length; i++) o[i] = R(); g.setAttribute('oz', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = anzahl;
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uGras, { uZeit, tWelt: { value: tWelt }, tDet: { value: tDetail } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 oz; uniform vec3 uMitte,uFuss; uniform float uZeit; uniform sampler2D tWelt,tDet; varying vec3 vG; ${WELT_UV}`)
+    Object.assign(s.uniforms, uGras, { uZeit, tDet: { value: tDetail } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 oz; uniform vec3 uMitte,uFuss; uniform float uZeit; uniform sampler2D tWelt,tDet; varying vec3 vG; uniform vec4 uWU; vec2 wUV(vec2 p){ return (p-uWU.xy)*uWU.z+uWU.w; }`)
       .replace('#include <begin_vertex>', `
         vec2 q=mod(oz.xy*${A}.-uMitte.xz,${A}.)-${A / 2}.+uMitte.xz; vec4 we=textureLod(tWelt,wUV(q),0.); vec4 nz=textureLod(tDet,q*.02,0.);
         float rand=1.-smoothstep(${(A * .32).toFixed(2)},${(A * .5).toFixed(2)},distance(q,uMitte.xz)); float gr=smoothstep(.45+oz.z*.3,.85,we.g)*rand; float hG=gr*(.17+.33*oz.w)*(.55+nz.b*.9);
@@ -271,6 +272,7 @@ function pflanzenBauen(ziel) {
   const tKirsch = blattTextur((x, w, h) => { for (let i = 0; i < 190; i++) { const a = rng() * 6.28, r = Math.sqrt(rng()) * w * .43, l = 62 + rng() * 32; x.fillStyle = `hsl(${338 + rng() * 14} ${55 + rng() * 25}% ${l}%)`; for (let k = 0; k < 5; k++) { x.beginPath(); x.ellipse(w / 2 + Math.cos(a) * r + Math.cos(k * 1.257) * 5, h / 2 + Math.sin(a) * r + Math.sin(k * 1.257) * 5, 5.5, 4, k * 1.257, 0, 7); x.fill(); } } });
   const tLaub = blattTextur((x, w, h) => { for (let i = 0; i < 230; i++) { const a = rng() * 6.28, r = Math.sqrt(rng()) * w * .4; blatt(x, w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, 26, 7, rng() * 6.28, `hsl(${78 + rng() * 26} ${38 + rng() * 22}% ${17 + rng() * 21}%)`); } });
   const tNadel = blattTextur((x, w, h) => { for (let k = 0; k < 9; k++) { const y0 = h * (.1 + k * .1), len = w * .46 * (1 - Math.abs(k - 5) * .09); for (const s of [-1, 1]) { x.strokeStyle = '#3b2c1c'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, y0); x.lineTo(w / 2 + s * len, y0 + 22); x.stroke(); for (let i = 0; i < 46; i++) { const t = i / 46; x.strokeStyle = `hsl(${105 + rng() * 25} ${28 + rng() * 18}% ${14 + rng() * 17}%)`; x.lineWidth = 2.6; x.beginPath(); const px = w / 2 + s * len * t, py = y0 + 22 * t; x.moveTo(px, py); x.lineTo(px + s * 9 + rng() * 6 - 3, py + (rng() < .5 ? -1 : 1) * (9 + rng() * 9)); x.stroke(); } } } });
+  MAT.tLaub = tLaub; MAT.tNadel = tNadel;
   const tPalme = blattTextur((x, w, h) => { x.strokeStyle = '#6d6a2c'; x.lineWidth = 6; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, 0); x.stroke(); for (let i = 0; i < 44; i++) for (const s of [-1, 1]) { const t = i / 44; blatt(x, w / 2, h - t * h, w * .5 * Math.sin(Math.PI * (.18 + t * .8)), 5, s > 0 ? -.55 : Math.PI + .55, `hsl(${72 + rng() * 22} ${42 + rng() * 15}% ${24 + rng() * 16}%)`); } }, 256, 512);
   const tBambus = blattTextur((x, w, h) => { for (let i = 0; i < 70; i++) { const px = w * (.15 + rng() * .7), py = h * rng() * .7; blatt(x, px, py, 70, 7, 1.57 + (rng() - .5) * 1.7, `hsl(${76 + rng() * 22} ${40 + rng() * 20}% ${26 + rng() * 20}%)`); } });
   const stamm = (pts, r0, r1, c, seg) => faerben(rohr(pts.map(p => V3(...p)), r0, r1, seg), c), rinde = MAT.holz;
@@ -393,7 +395,7 @@ function bergBauen(b) {
   { const o = V3(-6.6, .28, 17.4).applyMatrix4(b.m), w = ry + 2.45; b.an(o.x, o.y, o.z, w); b.kasten('marmor', 5.4, .22, 2.2, 0, 0, 0, 0, '#e6dac6'); for (const q of [-1, 1]) saeule(b, q * 1.95, .22, 0, 3.4, .36); b.geo('marmor', new THREE.TorusGeometry(1.95, .34, 10, 30, Math.PI), 0, 3.6, 0, 0, '#f3ead9'); for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * Math.PI; b.kasten('gold', .2, .3, .74, Math.cos(a) * 1.95, 3.45 + Math.sin(a) * 1.95, 0, 0, '#ffcf6a', false, 0, a - Math.PI / 2); } GEISTER.tor = { x: o.x, y: o.y + .22, z: o.z, ry: w }; b.an(I.x, GIPFEL - .25, I.z, ry); }
   for (const [x, z] of [[-10, 15], [10, 15], [-16.5, 8], [16.5, 8]]) { b.kasten('stein', 1.2, .9, 1.2, x, 0, z, 0, '#d8a37a'); b.geo('stoff', new THREE.ConeGeometry(.65, 4.2, 10).translate(0, 2.1, 0), x, .9, z, 0, '#3f6a35'); }
   const T = (x, y, z, r) => { const p = V3(x, y, z).applyMatrix4(b.m); return { x: p.x, y: p.y, z: p.z, ry: ry + r }; };
-  TRUHEN_ORT.marmor = T(-6.5, F, Pz - 4.5, .5); GEISTER.kaiser = T(1.9, F, Pz + .5, 0); GEISTER.gipfel = T(0, .3, 18.5, 0);
+  TRUHEN_ORT.marmor = T(-6.5, F, Pz - 4.5, .5); GEISTER.kaiser = T(1.9, F, Pz + .5, 0); GEISTER.gipfel = T(0, .3, 18.5, 0); GEISTER.schirm = T(6, F, Pz - 3.4, -.5);
   { let best = null; for (let a = 0; a < 6.28; a += .05) for (let d = 38; d < 46; d += .5) { const x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, n = gefaelle(x, z, V3()).y, y = hoehe(x, z); if (y > 11 && y < 18 && (!best || n > best.n)) best = { x, z, y, n, ry: -a + Math.PI / 2 }; } TRUHEN_ORT.kette = best; }
 }
 function lagerBauen(ziel, b) {

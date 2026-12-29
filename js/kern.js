@@ -147,8 +147,8 @@ class Bau {
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z).premultiply(this.m);
     g.applyMatrix4(m); (this.t[mat] || (this.t[mat] = [])).push(g); return g;
   }
-  hind(w, h, d, x, y, z, ry = 0) { const a = this.ry + ry, p = V3(x, y, z).applyMatrix4(this.m); return hindernis({ x: p.x, z: p.z, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a), y0: p.y, y1: p.y + h }); }
-  rundHind(r, h, x, y, z) { const p = V3(x, y, z).applyMatrix4(this.m); return hindernis({ x: p.x, z: p.z, r, y0: p.y, y1: p.y + h }); }
+  hind(w, h, d, x, y, z, ry = 0) { const a = this.ry + ry, p = V3(x, y, z).applyMatrix4(this.m); return (this.fang ? o => { this.fang.push(o); return o; } : hindernis)({ x: p.x, z: p.z, hw: w / 2, hd: d / 2, c: Math.cos(a), s: Math.sin(a), y0: p.y, y1: p.y + h }); }
+  rundHind(r, h, x, y, z) { const p = V3(x, y, z).applyMatrix4(this.m); return (this.fang ? o => { this.fang.push(o); return o; } : hindernis)({ x: p.x, z: p.z, r, y0: p.y, y1: p.y + h }); }
   /* y = Unterkante */
   kasten(mat, w, h, d, x, y, z, ry = 0, tint, fest = true, rx = 0, rz = 0) { this.geo(mat, wuerfelUV(new THREE.BoxGeometry(w, h, d), MAT[mat].userData.rep), x, y + h / 2, z, ry, tint, rx, rz); if (fest) this.hind(w, h, d, x, y, z, ry); return this; }
   zyl(mat, ro, ru, h, x, y, z, tint, fest = true, seg = 14) { const g = new THREE.CylinderGeometry(ro, ru, h, seg), u = g.attributes.uv, k = MAT[mat].userData.rep, um = Math.max(1, Math.round(ru * 6.28 / k)); for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * um, u.getY(i) * h / k); this.geo(mat, g, x, y + h / 2, z, 0, tint); if (fest) this.rundHind(Math.max(ro, ru), h, x, y, z); return this; }

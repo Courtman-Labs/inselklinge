@@ -12,10 +12,12 @@ function gegnerMerken() {
 }
 const offen = () => GEGNER.filter(k => !STAND.besiegt.includes(k));
 const torOffen = () => !!STAND.karten[andere()] || !offen().length;
-function gegnerAnzeige() { const n = GEGNER.length; $('gegner').textContent = 'Besiegt: ' + (n - offen().length) + ' von ' + n; }
+/* beide Karten geschafft: dann liegt im Tempel der Gleitschirm */
+const gleiterFrei = () => { const a = STAND.karten[andere()]; return !!a && !offen().length && Array.isArray(a.besiegt) && GEGNER.every(k => a.besiegt.includes(k)); };
+function gegnerAnzeige() { if (U.an) { $('gegner').textContent = 'Lager befreit: ' + STAND.unten.lager.length + ' von ' + LAGER.length; return; } const n = GEGNER.length; $('gegner').textContent = 'Besiegt: ' + (n - offen().length) + ' von ' + n; }
 function abhaken(key) {
   if (STAND.besiegt.includes(key)) return; STAND.besiegt.push(key); gegnerAnzeige(); sichern(); const n = offen().length;
-  if (!n) setTimeout(() => { TON.erfolg(); melde(STAND.karten[andere()] ? 'Alle Gegner besiegt! Du hast beide Karten geschafft!' : 'Alle Gegner besiegt! Lauf zum Tempel auf dem Palastberg!', 9000); }, 2600);
+  if (!n) setTimeout(() => { TON.erfolg(); melde(gleiterFrei() ? STAND.unten.gleiter ? 'Alle Gegner besiegt! Du hast beide Karten geschafft!' : 'Alle Gegner zweimal besiegt! Im Tempel auf dem Palastberg wartet ein Gleitschirm auf dich!' : 'Alle Gegner besiegt! Lauf zum Tempel auf dem Palastberg!', 9000); }, 2600);
   else if (n <= 5) setTimeout(() => melde(n === 1 ? 'Nur noch ein Gegner!' : 'Noch ' + n + ' Gegner!'), 2600);
 }
 function fehlt() {
@@ -81,7 +83,7 @@ function zustandAnwenden() {
   for (const B of BANDEN) { B.status = 'lauer'; B.t = 0; B.wartet = false; }
   for (const w of WESEN) { w.sauer = 0; w.folgt = false; w.gepackt = false; w.zug = null; w.gier = 1; w.flucht = 0; w.zurueck(); }
   SP.freundlich = (STAND.zaehler.drache || 0) > 0; SP.drache.neustart();
-  for (const t of TRUHEN) { t.auf = STAND.truhen.includes(t.id); t.t = t.auf ? 9 : 0; t.dk.rotation.x = t.auf ? -1.9 : 0; }
+  for (const t of TRUHEN) { if (t.unten !== undefined) continue; t.auf = STAND.truhen.includes(t.id); t.t = t.auf ? 9 : 0; t.dk.rotation.x = t.auf ? -1.9 : 0; }
   for (const a of ADERN) { a.leer = 0; aderSetzen(a); } hackeOrt.m.visible = !STAND.hacke; axtOrt.m.visible = !STAND.axt; alleBrueckenGanz();
   for (const d of DINGE) { d.weg = false; d.p.copy(d.start); d.v.set(0, 0, 0); d.w.set(0, 0, 0); d.q.identity(); d.neu = true; d.wach = .1; d.geworfen = false; }
   $('taler').textContent = STAND.taler; gegnerAnzeige(); begleiter(); SP.held.anlegen(STAND.schwert, STAND.ruestung, STAND.hacke); trachtText(); SP.hp = maxHp();
@@ -89,6 +91,7 @@ function zustandAnwenden() {
 }
 /* Übersicht im Menü: links die zweite Karte, rechts die erste */
 function kartenTafel(I, zeile) {
+  if (U.an) return uTafel(I, zeile);
   const c = document.createElement('canvas'); c.id = 'doppel'; c.width = 1080; c.height = 520; const x = c.getContext('2d'); x.fillStyle = '#6f9dba'; x.fillRect(0, 0, 1080, 520); const frei = STAND.karte === 2 || !!STAND.karten[2];
   for (const [k, ox] of [[2, 0], [1, 540]]) {
     const da = k === 1 || frei; x.globalAlpha = da ? 1 : .25; x.drawImage(kGrund, ox + 10, -6); x.globalAlpha = 1; x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '700 40px "Grenze Gotisch",serif'; x.fillText(kartenName(k), ox + 270, 505);
@@ -97,5 +100,6 @@ function kartenTafel(I, zeile) {
   }
   x.strokeStyle = '#f3e6c8'; x.lineWidth = 4; x.setLineDash([14, 12]); x.beginPath(); x.moveTo(540, 0); x.lineTo(540, 520); x.stroke(); I.append(c);
   const o = offen(), n = GEGNER.length; zeile('Alle Gegner besiegen', o.length ? 'Es fehlen noch: ' + fehlt() + (STAND.karten[andere()] ? '.' : '. Dann öffnet sich das Tor am Tempel.') : STAND.karten[andere()] ? 'Geschafft!' : 'Geschafft! Lauf jetzt zum Tor am Tempel auf dem Palastberg.', o.length ? 'trag' : 'fertig', [(n - o.length) + '\u00a0/\u00a0' + n]);
+  if (STAND.unten.gleiter) zeile('Die große Welt', 'Spring mit dem Gleitschirm von einer Insel und flieg hinunter. Lager befreit: ' + STAND.unten.lager.length + ' von ' + LAGER.length, ''); else if (gleiterFrei()) zeile('Ein Gleitschirm!', 'Er wartet im Tempel auf dem Palastberg auf dich.', 'trag');
   if (STAND.karten[andere()]) zeile(kartenName(andere()), 'Alles bleibt so, wie du es verlassen hast.', '', ['Hinreisen', () => { menue(false); kartenWechsel(); }]);
 }
