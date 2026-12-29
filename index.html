@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Inselklinge</title>
+<meta name="claude:search" content="Ein 3D-Spiel im Browser: Jorin erkundet sechs schwebende Inseln mit Hängebrücken, klettert, kämpft gegen Römer, Wegelagerer und einen Drachen, redet mit Ninja, baut mit der Spitzhacke Kristalle und Erz ab und handelt damit im Silberhafen. Mit Rucksack, Schwertern und Rüstungen, offener Welt und alberner Physik, Steuerung per Touch oder Tastatur und Maus.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+:root{--perg:#f3e6c8;--tinte:#2b1a10;--rot:#b3261e;--gold:#e9ad3c;--nacht:#1a1420;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#20303c;color:var(--perg);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas#bild{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+button{font:800 18px/1.1 "Alegreya Sans",system-ui,sans-serif;color:var(--tinte);background:var(--perg);border:0;border-radius:14px;padding:13px 20px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000a}
+#hud button{pointer-events:auto}
+#leben{position:absolute;left:calc(16px + var(--l));top:calc(14px + var(--t));width:min(300px,40vw)}
+.balken{height:20px;border-radius:10px;background:#0008;overflow:hidden;box-shadow:inset 0 0 0 2px #0007}
+.balken i{display:block;height:100%;width:100%;background:linear-gradient(#ff6a50,#b3261e);border-radius:10px;transition:width .2s}
+#leben b{display:block;margin-bottom:3px;font-weight:800}#leben span{font-size:15px;display:block;margin-top:4px}
+#karte{position:absolute;right:calc(14px + var(--r));top:calc(14px + var(--t));width:132px;height:132px;border-radius:50%;border:4px solid var(--perg);box-shadow:0 3px 12px #0007;background:#6f9dba}
+#menuk{position:absolute;right:calc(160px + var(--r));top:calc(14px + var(--t));padding:10px 16px}
+#sack{position:absolute;right:calc(250px + var(--r));top:calc(14px + var(--t));padding:8px 12px}#sack svg{width:28px;height:28px;fill:none;stroke:var(--tinte);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;display:block}
+#leben .geld{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800}.geld b{margin:0!important}.geld i{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a8,#d99b27 60%,#8a5a12)}
+#gebiet{position:absolute;top:17%;width:100%;text-align:center;font:700 clamp(34px,6vw,60px)/1 "Grenze Gotisch",serif;opacity:0;transition:opacity .7s}
+#meldung{position:absolute;top:calc(18px + var(--t));left:50%;transform:translateX(-50%);max-width:min(460px,42vw);text-align:center;font-weight:800;font-size:19px;opacity:0;transition:opacity .3s}
+#boss{position:absolute;left:50%;bottom:calc(26px + var(--b));transform:translateX(-50%);width:min(480px,40vw);text-align:center;font-weight:800}
+#boss i{background:linear-gradient(#ffb03a,#d8410f)}
+#kontext{position:absolute;left:50%;bottom:calc(92px + var(--b));transform:translateX(-50%);background:var(--gold);font-size:20px;padding:15px 26px;box-shadow:0 4px 14px #0007}
+.zahl{position:absolute;left:0;top:0;font-weight:800;font-size:25px;will-change:transform;color:#fff}
+.fb{position:absolute;left:0;top:0;width:66px;height:8px;border-radius:4px;background:#0009;overflow:hidden}.fb i{display:block;height:100%;background:#e2503a}
+#touch{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;width:150px;height:150px;border-radius:50%;background:#1a142055;border:3px solid #f3e6c877;left:calc(34px + var(--l));bottom:calc(34px + var(--b))}
+#stick i{position:absolute;left:43px;top:43px;width:58px;height:58px;border-radius:50%;background:var(--perg);box-shadow:0 3px 8px #0007}
+.tk{position:absolute;border-radius:50%;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;font-size:15px;color:#fff;background:#1a1420a8;border:3px solid #f3e6c8cc;touch-action:none}
+.tk svg{width:44%;height:44%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tk.an{background:var(--gold);color:var(--tinte)}.tk.an svg{stroke:var(--tinte)}
+#tSchlag{width:118px;height:118px;right:calc(26px + var(--r));bottom:calc(112px + var(--b));background:#b3261ecc}
+#tSprung{width:106px;height:106px;right:calc(150px + var(--r));bottom:calc(28px + var(--b));background:#2f6f9fcc}
+#tPack{width:84px;height:84px;right:calc(158px + var(--r));bottom:calc(150px + var(--b))}
+#tRolle{width:84px;height:84px;font-size:13px;right:calc(40px + var(--r));bottom:calc(244px + var(--b));background:#4b6a3fcc}
+#tFall{width:76px;height:76px;right:calc(26px + var(--r));bottom:calc(20px + var(--b))}
+.schirm{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--t)) 16px calc(14px + var(--b))}
+#start{flex-direction:column;justify-content:flex-end;gap:14px;text-align:center;background:linear-gradient(#0000 45%,#120c14d9);padding-bottom:calc(6vh + var(--b))}
+#start h1{margin:0;font:700 clamp(58px,13vw,132px)/.85 "Grenze Gotisch",serif;color:var(--perg);text-shadow:0 4px 0 #6d1612,0 10px 30px #000a}
+#start p{margin:0;max-width:620px;font-size:19px;text-shadow:0 1px 4px #000}
+#start button{background:var(--rot);color:#fff;font-size:25px;padding:18px 52px;box-shadow:0 5px 0 #6d1612}
+#lade{width:min(420px,80vw)}#lade i{width:3%;background:linear-gradient(#ffd67a,#d98f1f)}
+.tafel{background:var(--perg);color:var(--tinte);border-radius:18px;width:min(760px,100%);max-height:100%;overflow:auto;padding:22px;box-shadow:0 14px 50px #000a;touch-action:pan-y}
+.tafel h2{font:700 38px/1 "Grenze Gotisch",serif;margin:0 0 14px}
+.reiter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.reiter button{background:#dcc79a}.reiter button.an{background:var(--rot);color:#fff}
+#menu{background:#120c14a8}#inhalt{display:grid;gap:8px}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#e9d7ae;border-radius:12px;padding:11px 15px}
+.gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}#inhalt h3{font:700 25px/1 "Grenze Gotisch",serif;margin:10px 0 2px}
+.fach{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:122px;padding:5px 4px 7px;border-radius:12px;background:radial-gradient(circle at 50% 38%,#f7ecd0,#d9c391);border:3px solid #b99a62;font-size:14px;line-height:1.05;text-align:center}
+.fach img{width:82px;height:82px;object-fit:contain;pointer-events:none}.fach i{font:700 46px/82px "Grenze Gotisch",serif;color:#8d744a}.fach.an{border-color:var(--rot)}.fach.zu{opacity:.6}.fach.wahl{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--rot)}.fach.leer{opacity:.4;box-shadow:inset 0 3px 10px #7a5a2a88}.fach em{position:absolute;right:6px;top:4px;font:800 17px/1 "Alegreya Sans",sans-serif;background:var(--rot);color:#fff;border-radius:10px;padding:3px 7px}
+.info{position:sticky;top:-22px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:66px;background:var(--gold);border-radius:12px;padding:9px 15px}.info small{display:block;font-size:15px}.info button{background:var(--rot);color:#fff}
+@media(max-width:900px) and (orientation:portrait){#meldung{top:calc(env(safe-area-inset-top) + 78px)!important}}
+#doppel{width:100%;border-radius:12px;display:block}#blende{position:fixed;inset:0;background:#fff8e4;opacity:0;pointer-events:none;transition:opacity .7s}#blende.an{opacity:1}
+#laden{background:#120c14a8}#laden .kopf{display:flex;justify-content:space-between;align-items:baseline;gap:12px}#laden h2{margin:0}#ltaler{font-weight:800;font-size:20px}#ltext{margin:4px 0 14px;font-size:19px}#lliste{display:grid;gap:8px;margin-bottom:14px}#lzu{background:var(--gold)}#lliste p{margin:4px 2px}#lliste img{width:62px;height:62px;object-fit:contain;flex:none}#lliste .gross{flex:1}#lliste button{background:var(--rot);color:#fff}#lliste button:disabled{background:#b9a67c;color:#5d4c30}#lliste .zeile{flex-wrap:wrap}
+.zeile.fertig{background:#cfd9a0}.zeile.trag{background:#f0c25e}.zeile.zu{opacity:.55}.zeile small{display:block;font-size:15px}.zeile strong{font-weight:800}
+#dialog{align-items:flex-end;pointer-events:none}#dialog .tafel{pointer-events:auto}#dialog h2{font-size:30px;margin-bottom:6px}#dialog p{margin:0 0 14px;font-size:19px}#wahl{display:flex;flex-wrap:wrap;gap:10px}#wahl button{background:var(--rot);color:#fff}
+#ko{background:#120c14b0;font:700 clamp(40px,8vw,84px)/1 "Grenze Gotisch",serif;text-align:center}
+@media(max-height:460px){#karte{width:96px;height:96px}#menuk{right:calc(122px + var(--r))}#tSchlag{width:96px;height:96px;bottom:calc(92px + var(--b))}#tSprung{width:88px;height:88px;right:calc(126px + var(--r));bottom:calc(18px + var(--b))}#tPack{width:70px;height:70px;right:calc(134px + var(--r));bottom:calc(116px + var(--b))}#tRolle{width:84px;height:84px;font-size:13px;right:calc(40px + var(--r));bottom:calc(244px + var(--b));background:#4b6a3fcc}
+#tFall{width:66px;height:66px;bottom:calc(14px + var(--b))}#tRolle{width:70px;height:70px;font-size:12px;right:calc(38px + var(--r));bottom:calc(196px + var(--b))}#sack{right:calc(212px + var(--r))}#stick{width:120px;height:120px}#stick i{left:28px;top:28px}}
+</style>
+</head>
+<body>
+<canvas id="bild" tabindex="0"></canvas>
+<div id="hud" hidden>
+  <div id="schilder"></div>
+  <div id="leben"><b>Jorin</b><div class="balken"><i id="lb"></i></div><span id="tracht"></span><span class="geld"><i></i><b id="taler">0</b> Taler</span><span class="geld" id="gegner"></span></div>
+  <button id="menuk">Menü</button><button id="sack" aria-label="Rucksack"><svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 0112 0v9a2 2 0 01-2 2H8a2 2 0 01-2-2zM9 5V3.500h6V5M9 14h6v4H9zM6 13H4v5h2M18 13h2v5h-2"/></svg></button><canvas id="karte" width="264" height="264"></canvas>
+  <div id="gebiet"></div><div id="meldung" role="status"></div>
+  <div id="boss" hidden><span id="bossn"></span><div class="balken"><i id="bb"></i></div></div>
+  <button id="kontext" hidden></button>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button class="tk" id="tSchlag"><svg viewBox="0 0 24 24"><path d="M20 3l-1 5L9 18l-3-3L16 5zM4 14l6 6M7 17l-4 4"/></svg>Schlagen</button>
+  <button class="tk" id="tSprung"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-8 7 8"/></svg>Springen</button>
+  <button class="tk" id="tPack"><svg viewBox="0 0 24 24"><path d="M6 12V7a1.5 1.5 0 013 0V5a1.500 1.500 0 013 0v1a1.500 1.500 0 013 0v2a1.500 1.500 0 013 0v6c0 4-2 7-6 7s-6-3-8-7"/></svg>Packen</button>
+  <button class="tk" id="tRolle"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.200M20 3v4.500h-4.500"/></svg>Ausweichen</button>
+  <button class="tk" id="tFall"><svg viewBox="0 0 24 24"><path d="M3 18h18M6 14l5-3 7 2M4 9a2 2 0 104 0 2 2 0 00-4 0"/></svg>Umfallen</button>
+</div>
+<div id="dialog" class="schirm" hidden><div class="tafel"><h2 id="dname"></h2><p id="dtext"></p><div id="wahl"></div></div></div>
+<div id="laden" class="schirm" hidden><div class="tafel"><div class="kopf"><h2 id="lname"></h2><span id="ltaler"></span></div><p id="ltext"></p><div id="lliste"></div><button id="lzu">Tschüss</button></div></div>
+<div id="blende"></div>
+<div id="ko" class="schirm" hidden>Jorin macht ein Nickerchen</div>
+<div id="menu" class="schirm" hidden><div class="tafel"><div class="reiter"><button data-r="aufgaben">Aufgaben</button><button data-r="rucksack">Rucksack</button><button data-r="hilfe">Steuerung</button><button data-r="einst">Einstellungen</button><button id="weiter">Weiterspielen</button></div><div id="inhalt"></div></div></div>
+<div id="start" class="schirm"><h1>Inselklinge</h1><p id="ladetext">Die Welt wird gebaut …</p><div class="balken" id="lade"><i></i></div><button id="los" hidden>Spielen</button></div>
+<script>
+{const f=t=>{document.getElementById('ladetext').textContent=t};
+addEventListener('error',e=>{if(!window.SPIEL_LAEUFT)f('Das Spiel konnte nicht starten: '+(e.message||'Datei fehlt'))});
+window.ladeFehler=f}
+</script>
+<script type="module">
+try{
+  const T=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
+  window.THREE=T;
+  for(const n of ['kern','ton','welt','bild','koerper','figuren','drache','schatz','katapult','bruecke','karten','spiel'])await new Promise((ok,nein)=>{const s=document.createElement('script');s.src='js/'+n+'.js';s.onload=ok;s.onerror=()=>nein(new Error(n+'.js fehlt'));document.body.append(s)});
+  await spielStarten();
+}catch(e){console.error(e);window.ladeFehler('Das Spiel konnte nicht starten: '+e.message+' (Internet an?)')}
+</script>
+</body>
+</html>
