@@ -101,7 +101,7 @@ window.ladeFehler=f}
 try{
   const T=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js');
   window.THREE=T;
-  for(const n of ['kern','ton','welt','bild','koerper','figuren','drache','schatz','katapult','bruecke','karten','spiel'])await new Promise((ok,nein)=>{const s=document.createElement('script');s.src='js/'+n+'.js';s.onload=ok;s.onerror=()=>nein(new Error(n+'.js fehlt'));document.body.append(s)});
+  for(const n of ['kern','ton','welt','bild','koerper','figuren','drache','schatz','katapult','bruecke','karten','spiel','unten','lager'])await new Promise((ok,nein)=>{const s=document.createElement('script');s.src='js/'+n+'.js';s.onload=ok;s.onerror=()=>nein(new Error(n+'.js fehlt'));document.body.append(s)});
   await spielStarten();
 }catch(e){console.error(e);window.ladeFehler('Das Spiel konnte nicht starten: '+e.message+' (Internet an?)')}
 </script>
