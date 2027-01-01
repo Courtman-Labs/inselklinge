@@ -95,24 +95,55 @@ function* lagerAlle() {
   for (const [id, ort, was, x, z] of U_TRUHEN) { const o = uOrte.find(q => q.n === ort) || BERGE.find(q => q.n === ort), [X, Z] = x === undefined ? [UX + o.x, o.z] : lagerOrt(o, x, z), y = uHoehe(X, Z), t = { x: X, y, z: Z, ry: (o.ry || 0) + (id === 'u-nachtburg' ? .4 : 0) }; truheStellen(U.g, id, t, was); hindernis({ x: X, z: Z, r: .75, y0: y - .5, y1: y + .8 }); }
   /* Leute vom Wiesenhof */
   { const H = RASTEN[0], I = { x: UX + H.x, z: H.z, r: 40 }, S = U.staende; [['essen', 'Wirtin Alma', 'Willkommen auf dem Wiesenhof! Iss was, die Lager da draußen sind gefährlich.'], ['schmied', 'Schmiedin Gerda', 'Ich schärfe Klingen und verstärke Rüstungen. Auch hier unten gilt: Eisenerz mitbringen!']].forEach(([l, n, g], i) => new Wesen('haendler', n, I, S[i].x - I.x, S[i].z - I.z, { laden: l, wirt: { name: n, gruss: g }, radius: 0, blick: S[i].ry, y: S[i].y + .5 }));
-    [['Hirte Emil', -8, -8, ['Rote Dreiecke auf der Karte sind Römerlager. Grüne sind schon frei.', 'Im Aufwind bei den Rastplätzen trägt dich dein Gleitschirm bis fast in die Wolken.']], ['Bäuerin Ruth', 14, 16, ['Oben auf den Bergen liegen Truhen. Mit dem Gleitschirm kommst du gut hin.', 'In der Nachtburg im Norden sitzt Imperator Nachtkrone. Geh nicht ohne gute Rüstung!']], ['Knecht Veit', -3, 14, ['Wenn ein Boss tief in die Knie geht, spring weg oder roll dich zur Seite.', 'Brakko wartet in der Arena. Der rennt wie ein Stier, aber nur geradeaus.']]].forEach(([n, x, z, t]) => new Wesen('haendler', n, I, x, z, { radius: 6, sagt: t, y: uHoehe(I.x + x, I.z + z) + .5 })); }
+    [['Hirte Emil', -8, -8, ['Rote Dreiecke auf der Karte sind Römerlager. Grüne sind schon frei.', 'Im Aufwind bei den Rastplätzen trägt dich dein Gleitschirm bis fast in die Wolken.']], ['Bäuerin Ruth', 14, 16, ['Oben auf den Bergen liegen Truhen. Mit dem Gleitschirm kommst du gut hin.', 'In der Nachtburg im Norden sitzt Imperator Nachtkrone. Geh nicht ohne gute Rüstung!']], ['Knecht Veit', -3, 14, ['Wenn ein Boss tief in die Knie geht, spring weg oder roll dich zur Seite.', 'Brakko wartet in der Arena. Der rennt wie ein Stier, aber nur geradeaus.', 'Auf den Wegen lauern Wegelagerer. Zahl ihren Zoll, kämpfe oder mach einen Bogen um sie.']]].forEach(([n, x, z, t]) => new Wesen('haendler', n, I, x, z, { radius: 6, sagt: t, y: uHoehe(I.x + x, I.z + z) + .5 })); }
   /* Streifen auf den Wegen */
   for (const [a, b] of [[3, 0], [2, 1], [6, 1]]) { const A = LAGER[a], B = LAGER[b]; for (const q of [-1.2, 1.2]) { const [ax, az] = torPunkt(A, B, 6), [bx, bz] = torPunkt(B, A, 7), x = UX + ax + q, z = az, tx = UX + bx + q, tz = bz; const w = new Wesen('veteran', 'Legionär auf Streife', { x, z, r: 400 }, 0, 0, { y: uHoehe(x, z) + .6 }); w.streife = { hin: [tx, tz], raus: true, warte: 3 + q }; } }
-  for (const l of LAGER) for (const w of l.l) if (ruheDa(w)) w.weg = true; fahnenSetzen();
+  yield 'Wegelagerer verstecken'; wegBandenBauen();
+  if (STAND.unten.lager.length >= LAGER.length) neueRunde(STAND.unten.da && STAND.unten.pos); for (const l of LAGER) for (const w of l.l) if (ruheDa(w)) w.weg = true; fahnenSetzen();
 }
-/* befreite Lager bleiben frei, besiegte Bosse kommen nicht wieder */
+/* Sind alle Lager und Bosse besiegt, kommen alle wieder. Ausrüstung, Taler und Truhen bleiben. Wer ganz nah am Helden steht, wartet, bis er weggeht. */
+function neueRunde(pos) {
+  const S = STAND.unten; S.lager = []; S.bosse = []; S.besiegt = []; S.runde = (S.runde || 0) + 1; U.neu = 0;
+  for (const l of LAGER) for (const w of l.l) { if (pos && Math.hypot(w.heim.x - pos[0], w.heim.z - pos[2]) < 30) w.weg = true; if (w.weg) w.wt = 0; } fahnenSetzen(); gegnerAnzeige();
+}
+/* bis zur nächsten Runde bleiben befreite Lager frei und besiegte Bosse weg */
 const ruheDa = w => lagerFrei(w.lager) || w.boss && STAND.unten.bosse.includes(w.bossId);
 function fahnenSetzen() { for (const l of LAGER) if (l.fahne) l.fahne.material = lagerFrei(l) ? fahneFrei : fahneFeind; }
-function lagerTick(dt) { const k = kamera.position; let b = null; for (const l of LAGER) { const d = Math.hypot(l.X - k.x, l.z - k.z); l.m.visible = d < 620; l.fahne.parent.visible = d < 700; l.fahne.rotation.y = -.6 + Math.sin(uZeit.value * .9 + l.nr) * .16; if (l.boss && d < 70) for (const w of l.l) if (w.boss && w.wach && !w.weg && w.hp > 0) b = w; } SP.bossDa = b; }
+function lagerTick(dt) { if (STAND.unten.lager.length >= LAGER.length && !SP.ko && (U.neu = (U.neu || 0) + dt) > 16) { neueRunde(); sichern(); TON.gong(); melde('Die Römer sind zurück! Alle Lager und Bosse sind wieder da.', 7000); } const k = kamera.position; let b = null; for (const l of LAGER) { const d = Math.hypot(l.X - k.x, l.z - k.z); l.m.visible = d < 620; l.fahne.parent.visible = d < 700; l.fahne.rotation.y = -.6 + Math.sin(uZeit.value * .9 + l.nr) * .16; if (l.boss && d < 70) for (const w of l.l) if (w.boss && w.wach && !w.weg && w.hp > 0) b = w; } SP.bossDa = b; }
+
+/* ---------- Wegelagerer an den Wegen: sie zählen nicht für die Lager und kommen nach einer Weile wieder ---------- */
+const U_BANDEN = [], WEGBANDEN = [['Wiesenhof', 'Rast am Blausee', 'Zottel-Kuno', 'Flink', 'Dorn'], ['Wiesenhof', 'Lager Krähenbusch', 'Rabenruth', 'Knicks', 'Stoppel'], ['Lager Distelfeld', 'Lager Silberbach', 'Narbengreta', 'Hasso', 'Pfiff'], ['Lager Hohenweide', 'Lager Windbuche', 'Der Schiefe Till', 'Krume', 'Wanst'], ['Lager Rotklee', 'Adlerhorst', 'Moosbart', 'Schlunz', 'Fine'], ['Rast am Blausee', 'Graufellbau', 'Die Graue Else', 'Zinken', 'Borke'], ['Adlerhorst', 'Rast Ostwind', 'Löffel-Lutz', 'Humpel', 'Nessel']];
+class WegBande extends Bande {
+  constructor(p, namen) {
+    super(null); Object.assign(this, { s: {}, zoll: 50, ort: 'Dieser Weg', drohung: 'es gibt Beulen!', frei: 'Der Weg ist frei!', I: { x: p.x, z: p.z, r: 28 } });
+    namen.forEach((n, i) => { const l = [0, -1.7, 1.9][i], q = [0, 1.3, -1.2][i], x = p.ux * l + p.uz * q, z = p.uz * l - p.ux * q; this.l.push(new Wesen('bandit', n, this.I, x, z, { haupt: !i, S: i ? 1.02 : 1.12, bande: this, A: i ? { ...ART.bandit, hp: 320, dmg: 21, beute: [28, 42] } : { ...ART.hauptmann, hp: 580, dmg: 27, beute: [85, 120] }, blick: Math.atan2(p.ux, p.uz) + (i % 2 ? Math.PI : 0), y: uHoehe(p.x + x, p.z + z) + .5 })); });
+  }
+  nah(h, d) { return d < 8 && h.amBoden && !h.rag && !h.schw && Math.abs(h.pos.y - this.l[0].pos.y) < 3; }
+}
+/* die Mitte des sichtbaren Weges suchen, weit weg von Lagern und Rastplätzen */
+function wegStelle(a, b) {
+  const o = n => uOrte.find(q => q.n === n), A = o(a), B = o(b), [ax, az] = torPunkt(A, B), [bx, bz] = torPunkt(B, A), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L; let best = null;
+  for (let t = .3; t <= .7; t += .02) { let s = 0, m = 0; for (let q = -16; q <= 16; q++) { const v = uSplat(UX + ax + ux * L * t + uz * q, az + uz * L * t - ux * q, 0); s += v; m += v * q; } if (s < 1) continue; const q = m / s, x = UX + ax + ux * L * t + uz * q, z = az + uz * L * t - ux * q, y = uHoehe(x, z), abst = Math.min(...uOrte.map(e => Math.hypot(x - UX - e.x, z - e.z) - e.r)); let steil = 0; for (let i = 0; i < 8; i++) steil = Math.max(steil, Math.abs(uHoehe(x + Math.cos(i * .785) * 6, z + Math.sin(i * .785) * 6) - y)); const wert = uSplat(x, z, 0) * 3 - steil * .7 + Math.min(abst, 45) * .06 - Math.abs(t - .5) - (y < 1.6 ? 9 : 0); if (!best || wert > best.wert) best = { x, z, y, ux, uz, wert }; }
+  return best;
+}
+function wegBandenBauen() {
+  const b = new Bau(); for (const [a, c, ...namen] of WEGBANDEN) {
+    const p = wegStelle(a, c); if (!p) continue; U_BANDEN.push(new WegBande(p, namen)); const an = (l, q, ry, t = .1) => { const x = p.x + p.ux * l + p.uz * q, z = p.z + p.uz * l - p.ux * q; return b.an(x, uHoehe(x, z) - t, z, ry); }, ry = Math.atan2(p.ux, p.uz);
+    /* ein umgelegter Baumstamm, Diebesgut und eine zerfetzte Fahne am Wegrand */
+    an(.5, 4.9, ry + 1.35, .05).kasten('holz', 4.4, .55, .55, 0, 0, 0, 0, '#6b4e36').kasten('holz', .16, .9, .16, -1.2, .4, .1, .4, '#6b4e36', false).kasten('holz', .14, .7, .14, .9, .45, -.1, -.5, '#6b4e36', false);
+    an(-2.6, -4.6, ry + .4).kasten('holz', .9, .8, .9, 0, 0, 0, 0, '#b58450').kasten('holz', .7, .6, .7, .1, .8, 0, .5, '#c9985f', false); an(-1.3, -5.2, ry).zyl('holz', .36, .36, .92, 0, 0, 0, '#a87446', true, 12);
+    an(3, -4.4, ry).kasten('holz', .12, 3.4, .12, 0, 0, 0, 0, '#5b4030').kasten('stoff', .05, .95, 1.3, 0, 2.3, .7, 0, '#7a2a22', false).kasten('stoff', .05, .4, .5, 0, 1.95, .35, 0, '#7a2a22', false);
+  } b.fertig(U.g);
+}
 
 /* ---------- Siege: Lager befreien, Bossbeute ---------- */
 const neueSachen = id => { const s = SCHWERTER.find(q => q.id === id), r = RUESTUNGEN.find(q => q.id === id); return s ? [s.name, 'Schaden ' + s.schaden, 'schwert', s.schaden, SCHWERTER.find(q => q.id === STAND.schwert).schaden] : [r.name, '+' + r.leben + ' Leben', 'ruestung', r.leben, RUESTUNGEN.find(q => q.id === STAND.ruestung).leben]; };
-function fund(id) { const F = STAND.unten.funde; if (!F.includes(id)) F.push(id); const [n, t, feld, neu, alt] = neueSachen(id); if (neu > alt) STAND[feld] = id; anziehen(); SP.hp = maxHp(); TON.truhe(); melde(n + ' gefunden! ' + t, 5500); sichern(); }
+function fund(id) { const F = STAND.unten.funde; if (F.includes(id)) { /* die Beute gibt es nur einmal, danach Taler */ taler(300, SP.held.w[KO]); SP.hp = maxHp(); TON.truhe(); melde('+300 Taler Bossbeute!', 4500); return sichern(); } F.push(id); const [n, t, feld, neu, alt] = neueSachen(id); if (neu > alt) STAND[feld] = id; anziehen(); SP.hp = maxHp(); TON.truhe(); melde(n + ' gefunden! ' + t, 5500); sichern(); }
 function untenTruhe(t) { STAND.unten.truhen.push(t.id); sichern(); setTimeout(() => { if (typeof t.unten === 'string') fund(t.unten); else { taler(t.unten, SP.held.w[KO]); gib('trank', 2); melde('+' + t.unten + ' Taler und 2 Heiltränke!', 4500); } }, 900); }
 function lagerSieg(w) {
   const S = STAND.unten, l = w.lager; if (!S.besiegt.includes(w.ukey)) S.besiegt.push(w.ukey); w.sond = null;
   if (w.boss && !S.bosse.includes(w.bossId)) { S.bosse.push(w.bossId); TON.erfolg(); setTimeout(() => fund(w.boss.beute), 1600); melde(w.name + ' ist besiegt!', 3000); for (let i = 0; i < 40; i++) TEILCHEN.funken(_a.copy(w.pos).setY(w.pos.y + 1.4), 2, [3, 2.4, .6]); }
-  const n = l.l.filter(q => !S.besiegt.includes(q.ukey)).length; if (!n && !lagerFrei(l)) { S.lager.push(l.nr); l.fahne.material = fahneFrei; gegnerAnzeige(); setTimeout(() => { TON.gong(); taler(150, SP.held.w[KO]); const f = S.lager.length; melde(f >= LAGER.length ? 'Alle Lager sind frei! Du bist der Held der großen Welt!' : l.n + ' ist befreit! ' + f + ' von ' + LAGER.length, 7000); }, w.boss ? 7500 : 1500); } sichern();
+  const n = l.l.filter(q => !S.besiegt.includes(q.ukey)).length; if (!n && !lagerFrei(l)) { S.lager.push(l.nr); l.fahne.material = fahneFrei; gegnerAnzeige(); setTimeout(() => { TON.gong(); taler(150, SP.held.w[KO]); const f = S.lager.length; melde(f >= LAGER.length ? 'Alle Lager sind frei! Du bist der Held der großen Welt! Aber die Römer kommen gleich wieder ...' : l.n + ' ist befreit! ' + f + ' von ' + LAGER.length, 7000); }, w.boss ? 7500 : 1500); } sichern();
 }
 
 /* ---------- Druckringe auf dem Boden ---------- */

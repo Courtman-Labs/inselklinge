@@ -80,8 +80,8 @@ function kartenWechsel() {
 }
 function zustandAnwenden() {
   SP.kampf = SP.samWut = SP.aerger = SP.ko = 0; SP.sturz = false; SP.angreifer.clear(); SP.insel = inselBei(...startOrt()); SP.sicher = null; SP.ziel = null; EIN.x = EIN.y = 0; gewaehlt = null;
-  for (const B of BANDEN) { B.status = 'lauer'; B.t = 0; B.wartet = false; }
-  for (const w of WESEN) { w.sauer = 0; w.folgt = false; w.gepackt = false; w.zug = null; w.gier = 1; w.flucht = 0; w.zurueck(); }
+  for (const B of [...BANDEN, ...U_BANDEN]) { B.status = 'lauer'; B.t = 0; B.wartet = false; }
+  for (const w of WESEN) { w.sauer = 0; w.folgt = false; w.gepackt = false; w.zug = null; w.gier = 1; w.flucht = 0; w.zurueck(); if (w.lager && ruheDa(w)) w.weg = true; }
   SP.freundlich = (STAND.zaehler.drache || 0) > 0; SP.drache.neustart();
   for (const t of TRUHEN) { if (t.unten !== undefined) continue; t.auf = STAND.truhen.includes(t.id); t.t = t.auf ? 9 : 0; t.dk.rotation.x = t.auf ? -1.9 : 0; }
   for (const a of ADERN) { a.leer = 0; aderSetzen(a); } hackeOrt.m.visible = !STAND.hacke; axtOrt.m.visible = !STAND.axt; alleBrueckenGanz();

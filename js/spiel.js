@@ -147,23 +147,24 @@ class Wesen extends Figur {
 /* ---------- Wegelagerer: Banden auf den Hängebrücken ---------- */
 const BANDEN = [];
 class Bande {
-  constructor(span, namen, wo = .5) { this.s = span; this.wo = wo; this.zoll = 20; this.status = 'lauer'; this.t = 0; this.l = []; const I = { x: lerp(span.x0, span.x1, wo), z: lerp(span.z0, span.z1, wo), r: Math.min(26, span.L * .42) }; this.I = I; const ry = Math.atan2(span.ux, span.uz); namen.forEach((n, i) => { const l = [0, -1.6, 1.7][i], q = [0, .75, -.75][i], x = span.ux * l + span.uz * q, z = span.uz * l - span.ux * q; const w = new Wesen('bandit', n, I, x, z, { haupt: !i, S: i ? 1 : 1.08, bande: this, blick: ry + (i % 2 ? Math.PI : 0), y: spannY(span, wo, false) + .4 }); this.l.push(w); }); BANDEN.push(this); }
+  constructor(span, namen, wo = .5) { this.s = span; this.wo = wo; this.zoll = 20; this.status = 'lauer'; this.t = 0; this.l = []; this.ort = 'Diese Brücke'; this.drohung = 'du fliegst runter!'; this.frei = 'Die Brücke ist frei!'; if (!span) return; const I = { x: lerp(span.x0, span.x1, wo), z: lerp(span.z0, span.z1, wo), r: Math.min(26, span.L * .42) }; this.I = I; const ry = Math.atan2(span.ux, span.uz); namen.forEach((n, i) => { const l = [0, -1.6, 1.7][i], q = [0, .75, -.75][i], x = span.ux * l + span.uz * q, z = span.uz * l - span.ux * q; const w = new Wesen('bandit', n, I, x, z, { haupt: !i, S: i ? 1 : 1.08, bande: this, blick: ry + (i % 2 ? Math.PI : 0), y: spannY(span, wo, false) + .4 }); this.l.push(w); }); BANDEN.push(this); }
   zurueck() { if (this.l?.length && this.l.every(w => !w.weg)) this.status = 'lauer'; }
   tick(dt) {
     const h = SP.held, L = this.l.filter(w => !w.weg && w.hp > 0); if (!L.length) return; const d = Math.hypot(h.pos.x - this.I.x, h.pos.z - this.I.z); if (this.status === 'bezahlt') { this.t -= dt; if (this.t < 0 && d > 45) this.status = 'lauer'; return; }
     if (this.status === 'kampf') { if (SP.ko || d > 60) { this.t += dt; if (this.t > 4) { this.status = 'lauer'; this.t = 0; for (const w of L) w.hp = w.max; } } else this.t = 0; return; }
-    const br = brueckeBei(h.pos.x, h.pos.z, h.pos.y); if (d > 13) this.wartet = false; if (d < 5.2 && br?.s === this.s && h.amBoden && !h.rag && Math.abs(h.pos.y - br.y) < 1 && !this.wartet) this.fordern(L);
+    if (d > 13) this.wartet = false; if (!this.wartet && !SP.ko && this.nah(h, d)) this.fordern(L);
   }
+  nah(h, d) { const br = brueckeBei(h.pos.x, h.pos.z, h.pos.y); return d < 5.2 && br?.s === this.s && h.amBoden && !h.rag && Math.abs(h.pos.y - br.y) < 1; }
   fordern(L) {
     const w = L.find(w => w.haupt) || L[0], g = STAND.taler >= this.zoll; w.rede = 3; this.wartet = true; TON.klick(); const kampf = () => this.kampf(); w.yaw = Math.atan2(SP.held.pos.x - w.pos.x, SP.held.pos.z - w.pos.z);
-    dialog(w.name, g ? `Halt! Diese Brücke gehört uns. ${this.zoll} Taler, oder du fliegst runter!` : `Halt! Diese Brücke gehört uns. Was, keine ${this.zoll} Taler? Dann nehmen wir eben deine Stiefel!`, [...(g ? [[`${this.zoll} Taler zahlen`, () => { taler(-this.zoll); TON.muenze(); this.status = 'bezahlt'; this.t = 240; melde('Die Wegelagerer lassen dich durch.'); }]] : []), ['Kämpfen!', kampf], ['Umkehren', () => { const h = SP.held, l = Math.hypot(h.pos.x - this.I.x, h.pos.z - this.I.z) || 1; h.v.x = (h.pos.x - this.I.x) / l * 5; h.v.z = (h.pos.z - this.I.z) / l * 5; melde('Komm wieder, wenn du Taler hast!'); }]]);
+    dialog(w.name, g ? `Halt! ${this.ort} gehört uns. ${this.zoll} Taler, oder ${this.drohung}` : `Halt! ${this.ort} gehört uns. Was, keine ${this.zoll} Taler? Dann nehmen wir eben deine Stiefel!`, [...(g ? [[`${this.zoll} Taler zahlen`, () => { taler(-this.zoll); TON.muenze(); this.status = 'bezahlt'; this.t = 240; melde('Die Wegelagerer lassen dich durch.'); }]] : []), ['Kämpfen!', kampf], ['Umkehren', () => { const h = SP.held, l = Math.hypot(h.pos.x - this.I.x, h.pos.z - this.I.z) || 1; h.v.x = (h.pos.x - this.I.x) / l * 5; h.v.z = (h.pos.z - this.I.z) / l * 5; melde('Komm wieder, wenn du Taler hast!'); }]]);
   }
   kampf() { if (this.status === 'kampf') return; this.status = 'kampf'; this.t = 0; for (const w of this.l) { w.alarm = 8; w.abk = rnd(.3, 1.2); } melde('Auf ihn!', 1500); }
 }
 function besiegt(w, taeter) {
   const h = SP.held; SP.angreifer.delete(w); if (taeter !== h && !taeter?.folgt) return; const B = w.A.beute; if (B && w.gier) { w.gier = 0; setTimeout(() => { w.gier = 1; }, 20000); taler(rnd(B[0], B[1] + 1) | 0, w.w[KO]); }
   if (w.lager) lagerSieg(w); if (w.key) abhaken(w.key); if (w.art === 'roemer') { zaehle('roemer'); if (w.chef) { zaehle('zenturio'); melde('Der Zenturio ist besiegt!'); } if (STAND.auftrag && STAND.auftragZahl < 3) { STAND.auftragZahl++; melde(STAND.auftragZahl < 3 ? `Römer umgehauen: ${STAND.auftragZahl} von 3` : 'Geschafft! Geh zurück zu den Ninja.', 4000); sichern(); } }
-  if (w.art === 'ninja' && STAND.ninja === 'krieg') zaehle('krieg'); if (w.bande) { zaehle('bandit'); if (w.bande.l.every(q => q.hp <= 0 || q.weg)) melde('Die Brücke ist frei!'); } if (w.uebung) { w.uebung = false; melde('Gewonnen! Der Samurai verneigt sich.'); } SP.hp = Math.min(maxHp(), SP.hp + 10);
+  if (w.art === 'ninja' && STAND.ninja === 'krieg') zaehle('krieg'); if (w.bande) { zaehle('bandit'); if (w.bande.l.every(q => q.hp <= 0 || q.weg)) melde(w.bande.frei); } if (w.uebung) { w.uebung = false; melde('Gewonnen! Der Samurai verneigt sich.'); } SP.hp = Math.min(maxHp(), SP.hp + 10);
 }
 function wesenTreffer(w, dmg, von, stoss, schwer, taeter) {
   if (w.weg || w.hp <= 0) return; const h = SP.held, ich = taeter === h; if (w.schutz > 0 && !w.rag) { zahl(w.w[KO], 'daneben', '#cfd8e0'); return; } if (w.art === 'kaiser' || w.laden || w.folgt && ich) dmg = 0; const dx = w.pos.x - von.x, dz = w.pos.z - von.z, d = Math.hypot(dx, dz) || 1, vorn = Math.abs(winkelDiff(w.yaw, Math.atan2(-dx, -dz))) < 1.2;
@@ -369,7 +370,7 @@ function bremse(dt) {
 let zeitAlt = 0, bildNr = 0;
 function schritt(dt) {
   uZeit.value += dt;
-  if (!SP.pause) { if (SP.halt > 0) { SP.halt -= dt; dt *= .12; } heldTick(dt); if (!U.an) for (const B of BANDEN) B.tick(dt); for (const w of WESEN) if (uAn(w.heim.x) === U.an) w.tu(dt); if (!U.an) { brueckenTick(dt); adernTick(dt); SP.drache.tick(dt, SP.held); dingeTick(dt); } truhenTick(dt); SP.speicher = (SP.speicher || 0) + dt; if (SP.speicher > 8) { SP.speicher = 0; sichern(); } }
+  if (!SP.pause) { if (SP.halt > 0) { SP.halt -= dt; dt *= .12; } heldTick(dt); for (const B of U.an ? U_BANDEN : BANDEN) B.tick(dt); for (const w of WESEN) if (uAn(w.heim.x) === U.an) w.tu(dt); if (!U.an) { brueckenTick(dt); adernTick(dt); SP.drache.tick(dt, SP.held); dingeTick(dt); } truhenTick(dt); SP.speicher = (SP.speicher || 0) + dt; if (SP.speicher > 8) { SP.speicher = 0; sichern(); } }
   TEILCHEN.tick(SP.pause && SP.laeuft ? 0 : dt); if (!SP.pause || !SP.laeuft) umgebung(dt);
 }
 function bild(t) {
